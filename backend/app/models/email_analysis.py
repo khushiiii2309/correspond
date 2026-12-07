@@ -29,7 +29,12 @@ class EmailAnalysis(Base):
     category_overridden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     priority_overridden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The AI's own self-reported confidence (0-1) for each prediction. Not a
+    # calibrated statistical probability — the UI must present these as
+    # rough Low/Medium/High labels, never as "N% chance of being correct".
+    ai_category_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_priority_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Structured list of {date, label} and {task, deadline} extracted by the AI — raw AI output, not verified fact.
     extracted_dates: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     action_items: Mapped[list | None] = mapped_column(JSONB, nullable=True)

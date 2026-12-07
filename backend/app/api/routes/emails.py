@@ -4,14 +4,23 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import asc, desc
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_ai_orchestrator, get_current_user
 from app.core.database import get_db
 from app.models.email import Email
 from app.models.email_analysis import EmailAnalysis
 from app.models.enums import EmailCategory, PriorityLevel
 from app.models.user import User
-from app.schemas.email import ClassificationUpdate, DemoSeedResult, EmailDetail, EmailListItem, ReadStatusUpdate
+from app.schemas.email import (
+    ClassificationUpdate,
+    DemoSeedResult,
+    EmailAnalyzeResult,
+    EmailDetail,
+    EmailListItem,
+    ReadStatusUpdate,
+)
+from app.services.ai.orchestrator import AIOrchestrator
 from app.services.classification import set_user_classification
+from app.services.classification_ai import analyze_email
 from app.services.demo_seed import ensure_demo_user, seed_demo_emails
 
 router = APIRouter(prefix="/emails", tags=["emails"])
@@ -133,3 +142,29 @@ def update_classification(
     set_user_classification(db, email, payload.category, payload.priority)
     db.expire(email, ["analysis"])
     return email
+
+
+@router.post("/{email_id}/analyze", response_model=EmailAnalyzeResult)
+def analyze_email_route(
+    email_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    orchestrator: AIOrchestrator = Depends(get_ai_orchestrator),
+) -> EmailAnalyzeResult:
+    email = db.query(Email).filter(Email.id == email_id, Email.user_id == current_user.id).first()
+    if email is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Email not found")
+
+    # AIProviderNotConfiguredError/AIProviderError are turned into 503/502
+    # responses by the exception handlers registered in app/main.py — that
+    # covers both this call and get_ai_orchestrator() raising during
+    # dependency resolution, above, with one consistent mapping.
+    _, outcome = analyze_email(db, email, orchestrator)
+
+    db.expire(email, ["analysis"])
+    return EmailAnalyzeResult(
+        **EmailDetail.model_validate(email).model_dump(),
+        ai_provider_used=outcome.provider_used,
+        ai_fallback_used=outcome.fallback_used,
+        ai_fallback_reason=outcome.fallback_reason.value if outcome.fallback_reason else None,
+    )

@@ -136,6 +136,63 @@
   color: var(--color-danger);
 }
 
+.confidenceTag {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  cursor: help;
+}
+
+.aiExplanation {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.analyzeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.analyzeButton {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.analyzeButton:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.analyzeButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.analyzeSuccess {
+  font-size: 12px;
+  color: var(--color-success, #1a7f37);
+}
+
+.analyzeProvider {
+  color: var(--color-text-tertiary);
+  font-weight: 400;
+}
+
+.analyzeError {
+  font-size: 12px;
+  color: var(--color-danger);
+}
+
 .summary {
   margin: 12px 0 0;
   font-size: 13px;

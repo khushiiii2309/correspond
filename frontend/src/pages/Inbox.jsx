@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { fetchEmailDetail, fetchEmails, seedDemoEmails, updateClassification, updateReadStatus } from '../api/client'
+import {
+  analyzeEmail,
+  fetchEmailDetail,
+  fetchEmails,
+  seedDemoEmails,
+  updateClassification,
+  updateReadStatus,
+} from '../api/client'
 import { CATEGORY_CHOICES, PRIORITY_CHOICES } from '../constants/classification'
 import EmailDetailPanel from '../components/EmailDetailPanel'
 import EmailList from '../components/EmailList'
@@ -28,6 +35,10 @@ export default function Inbox() {
   const [detailError, setDetailError] = useState(null)
   const [classificationSaving, setClassificationSaving] = useState(false)
   const [classificationError, setClassificationError] = useState(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analyzeError, setAnalyzeError] = useState(null)
+  const [analyzeSuccess, setAnalyzeSuccess] = useState(false)
+  const [analyzeMeta, setAnalyzeMeta] = useState(null)
 
   const loadEmails = useCallback(async () => {
     setListLoading(true)
@@ -49,6 +60,11 @@ export default function Inbox() {
   }, [search, category, priority, unreadOnly, sort])
 
   useEffect(() => {
+    // Synchronizing with the API (an external system) on filter/sort changes
+    // is exactly what this effect is for; the state it sets lives in the
+    // async loadEmails() body, after the request resolves, not synchronously
+    // in the effect — not the render-cascade pattern this rule targets.
+    // oxlint-disable-next-line react/set-state-in-effect
     loadEmails()
   }, [loadEmails])
 
@@ -72,6 +88,9 @@ export default function Inbox() {
   const loadDetail = useCallback(async (emailId) => {
     setDetailLoading(true)
     setDetailError(null)
+    setAnalyzeError(null)
+    setAnalyzeSuccess(false)
+    setAnalyzeMeta(null)
     try {
       const data = await fetchEmailDetail(emailId)
       setSelectedEmail(data)
@@ -129,6 +148,38 @@ export default function Inbox() {
     },
     [selectedId],
   )
+
+  const handleAnalyze = useCallback(async () => {
+    if (!selectedId) return
+    setAnalyzing(true)
+    setAnalyzeError(null)
+    setAnalyzeSuccess(false)
+    setAnalyzeMeta(null)
+    try {
+      const updated = await analyzeEmail(selectedId)
+      setSelectedEmail(updated)
+      setEmails((prev) =>
+        prev.map((item) =>
+          item.id === selectedId
+            ? { ...item, category: updated.analysis?.category ?? null, priority: updated.analysis?.priority ?? null }
+            : item,
+        ),
+      )
+      setAnalyzeSuccess(true)
+      setAnalyzeMeta({ provider: updated.ai_provider_used, fallbackUsed: updated.ai_fallback_used })
+    } catch (err) {
+      const status = err?.response?.status
+      if (status === 503) {
+        setAnalyzeError('AI analysis is not configured (missing API key on the server).')
+      } else if (status === 502) {
+        setAnalyzeError('The AI provider had a problem. Try again in a moment.')
+      } else {
+        setAnalyzeError('Could not analyze this email. Try again.')
+      }
+    } finally {
+      setAnalyzing(false)
+    }
+  }, [selectedId])
 
   const handleSeed = useCallback(async () => {
     setSeeding(true)
@@ -215,6 +266,11 @@ export default function Inbox() {
             onUpdateClassification={handleUpdateClassification}
             classificationSaving={classificationSaving}
             classificationError={classificationError}
+            onAnalyze={handleAnalyze}
+            analyzing={analyzing}
+            analyzeError={analyzeError}
+            analyzeSuccess={analyzeSuccess}
+            analyzeMeta={analyzeMeta}
           />
         </div>
       </div>

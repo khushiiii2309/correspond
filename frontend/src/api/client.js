@@ -32,4 +32,9 @@ export async function updateClassification(emailId, { category, priority } = {})
   return data
 }
 
+export async function analyzeEmail(emailId) {
+  const { data } = await client.post(`/emails/${emailId}/analyze`)
+  return data
+}
+
 export default client

@@ -14,10 +14,12 @@ class AnalysisSummary(BaseModel):
     priority: PriorityLevel | None
     ai_category: EmailCategory | None = None
     ai_priority: PriorityLevel | None = None
+    ai_category_confidence: float | None = None
+    ai_priority_confidence: float | None = None
+    ai_explanation: str | None = None
     category_overridden: bool
     priority_overridden: bool
     summary: str
-    confidence: float | None = None
 
 
 class ClassificationUpdate(BaseModel):
@@ -52,6 +54,21 @@ class EmailDetail(BaseModel):
     is_read: bool
     source: EmailSource
     analysis: AnalysisSummary | None = None
+
+
+class EmailAnalyzeResult(EmailDetail):
+    """Response for POST /emails/{id}/analyze only.
+
+    Adds the provider-fallback metadata from this one call's
+    ClassificationOutcome (app/services/ai/orchestrator.py). These three
+    fields are not persisted/database-backed -- they describe only this
+    request's outcome -- so a later GET of the same email (EmailDetail) will
+    not have them. See classification_ai.analyze_email for why.
+    """
+
+    ai_provider_used: str | None = None
+    ai_fallback_used: bool = False
+    ai_fallback_reason: str | None = None
 
 
 class ReadStatusUpdate(BaseModel):

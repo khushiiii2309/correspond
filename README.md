@@ -52,6 +52,37 @@ This means a user can classify an email before the AI ever runs (`ai_category` s
 null, `category_overridden` becomes true), and when Phase 2 adds the classifier, re-running
 it can safely write `ai_category` without clobbering a user's prior choice.
 
+### AI classification providers
+
+Email analysis (`POST /api/emails/{id}/analyze`) runs through a vendor-agnostic
+provider layer (`backend/app/services/ai/`) that supports three interchangeable
+providers — **Gemini**, **Anthropic Claude**, and **OpenAI** — behind one
+`AIOrchestrator`. Any one of the three can be the configured primary provider,
+and any other can be its fallback; a configurable one-hop failover kicks in on
+a recoverable failure (timeout, connection error, rate limit, 5xx, quota
+exhaustion, or a provider-side auth/config problem), never retrying the same
+provider twice. All three implementations return the same validated
+`AIClassificationResult` (category, priority, confidence, explanation), so the
+classification service and the rest of the app never know which vendor
+actually served a given request.
+
+Configure via `backend/.env` (see `.env.example`):
+
+| Variable | Meaning |
+|---|---|
+| `AI_PRIMARY_PROVIDER` / `AI_FALLBACK_PROVIDER` | `anthropic`, `openai`, or `gemini`; fallback can be `none` |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` / `GEMINI_TIMEOUT_SECONDS` | Gemini (google-genai SDK) |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` / `ANTHROPIC_TIMEOUT_SECONDS` | Anthropic Claude |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` / `OPENAI_TIMEOUT_SECONDS` | OpenAI |
+
+`.env.example` ships with `AI_PRIMARY_PROVIDER=gemini` because Google AI
+Studio (https://aistudio.google.com/apikey) issues a free-tier Gemini key with
+no billing setup — the quickest way to get AI analysis working on a fresh
+checkout. Switch to `anthropic` or `openai` (and set the matching `*_API_KEY`)
+if you'd rather use one of those as primary. An unset/missing key for the
+configured primary isn't fatal by itself: if a fallback is configured and has
+its own key, the orchestrator uses it instead.
+
 ## Architecture
 
 ```
@@ -141,6 +172,7 @@ Postgres server, different database) and truncate tables between tests.
 | GET    | `/api/emails/{email_id}`          | Email detail, including AI analysis if present |
 | PATCH  | `/api/emails/{email_id}/read-status` | Mark read/unread                  |
 | PATCH  | `/api/emails/{email_id}/analysis`    | Set a user category and/or priority (creates the analysis row if it doesn't exist yet) |
+| POST   | `/api/emails/{email_id}/analyze`     | Run AI classification (see "AI classification providers" above); 502 if the provider(s) fail, 503 if none is configured |
 
 Full interactive docs: http://localhost:8001/docs
 

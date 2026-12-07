@@ -1,6 +1,6 @@
 import { CategoryBadge, PriorityBadge } from './Badge'
 import ClassificationChip from './ClassificationChip'
-import { CATEGORY_CHOICES, PRIORITY_CHOICES } from '../constants/classification'
+import { CATEGORY_CHOICES, confidenceLabel, PRIORITY_CHOICES, providerLabel } from '../constants/classification'
 import styles from './EmailDetailPanel.module.css'
 
 function formatFullTimestamp(isoString) {
@@ -21,6 +21,11 @@ export default function EmailDetailPanel({
   onUpdateClassification,
   classificationSaving,
   classificationError,
+  onAnalyze,
+  analyzing,
+  analyzeError,
+  analyzeSuccess,
+  analyzeMeta,
 }) {
   if (loading) {
     return <div className={styles.state}>Loading email…</div>
@@ -68,14 +73,50 @@ export default function EmailDetailPanel({
             <div className={styles.aiSuggestionRow}>
               <span className={styles.aiSuggestionLabel}>AI suggested</span>
               <CategoryBadge category={email.analysis.ai_category} />
+              {email.analysis.ai_category_confidence != null && (
+                <span
+                  className={styles.confidenceTag}
+                  title={`Model's own rough self-estimate, not a statistical probability (raw score: ${email.analysis.ai_category_confidence.toFixed(2)})`}
+                >
+                  {confidenceLabel(email.analysis.ai_category_confidence)}
+                </span>
+              )}
               <PriorityBadge priority={email.analysis.ai_priority} />
+              {email.analysis.ai_priority_confidence != null && (
+                <span
+                  className={styles.confidenceTag}
+                  title={`Model's own rough self-estimate, not a statistical probability (raw score: ${email.analysis.ai_priority_confidence.toFixed(2)})`}
+                >
+                  {confidenceLabel(email.analysis.ai_priority_confidence)}
+                </span>
+              )}
             </div>
           ) : (
             <p className={styles.summaryPlaceholder}>
-              Not analyzed yet — summaries and suggestions arrive in a later phase. You can still classify it yourself
-              below.
+              Not analyzed yet. Click "Analyze email" for an AI suggestion, or classify it yourself below.
             </p>
           )}
+
+          {email.analysis?.ai_explanation && <p className={styles.aiExplanation}>{email.analysis.ai_explanation}</p>}
+
+          <div className={styles.analyzeRow}>
+            <button type="button" className={styles.analyzeButton} onClick={onAnalyze} disabled={analyzing}>
+              {analyzing ? 'Analyzing…' : email.analysis?.ai_category ? 'Re-analyze email' : 'Analyze email'}
+            </button>
+            {analyzeSuccess && (
+              <span className={styles.analyzeSuccess}>
+                ✓ Analyzed
+                {analyzeMeta?.provider && (
+                  <span className={styles.analyzeProvider}>
+                    {' · '}
+                    {providerLabel(analyzeMeta.provider)}
+                    {analyzeMeta.fallbackUsed ? ' (fallback)' : ''}
+                  </span>
+                )}
+              </span>
+            )}
+            {analyzeError && <span className={styles.analyzeError}>{analyzeError}</span>}
+          </div>
 
           <div className={styles.classificationRow}>
             <div className={styles.classificationItem}>
