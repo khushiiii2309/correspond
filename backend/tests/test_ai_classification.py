@@ -22,6 +22,8 @@ RESULT = AIClassificationResult(
     category_confidence=0.95,
     priority_confidence=0.9,
     explanation="Asks for credentials via an urgent, unexpected link — classic phishing pattern.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 FALLBACK_RESULT = AIClassificationResult(
@@ -30,6 +32,8 @@ FALLBACK_RESULT = AIClassificationResult(
     category_confidence=0.6,
     priority_confidence=0.5,
     explanation="Fallback provider's classification.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 
@@ -39,7 +43,7 @@ class StubProvider:
         self._raise = raise_
         self.received = []
 
-    def classify_email(self, *, sender, subject, body_text):
+    def classify_email(self, *, sender, subject, body_text, received_at=None):
         self.received.append({"sender": sender, "subject": subject, "body_text": body_text})
         if self._raise is not None:
             raise self._raise
@@ -304,6 +308,8 @@ def test_analyze_email_adversarial_body_is_still_just_data(client, use_orchestra
             category_confidence=0.88,
             priority_confidence=0.8,
             explanation="Contains a prompt-injection attempt; flagged as suspicious regardless of its request.",
+            summary="Test summary.",
+            action_items=[],
         )
     )
     use_orchestrator(_orchestrator_for(stub))

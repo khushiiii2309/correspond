@@ -68,6 +68,8 @@ VALID_RESULT = AIClassificationResult(
     category_confidence=0.9,
     priority_confidence=0.8,
     explanation="Asks the recipient to approve an invoice by Friday.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 

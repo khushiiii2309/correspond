@@ -21,7 +21,7 @@ class FakeAIProvider:
         self._raise = raise_
         self.calls = []
 
-    def classify_email(self, *, sender, subject, body_text):
+    def classify_email(self, *, sender, subject, body_text, received_at=None):
         self.calls.append({"sender": sender, "subject": subject, "body_text": body_text})
         if self._raise is not None:
             raise self._raise
@@ -41,6 +41,8 @@ RESULT = AIClassificationResult(
     category_confidence=0.75,
     priority_confidence=0.6,
     explanation="Marketing language and a discount code suggest a promotional email.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 
@@ -118,7 +120,7 @@ def test_analyze_email_never_overwrites_user_override(db_session, email):
 
 
 def test_analyze_email_reuses_existing_analysis_row(db_session, email):
-    existing = EmailAnalysis(email_id=email.id, summary="pre-existing summary, untouched by analysis")
+    existing = EmailAnalysis(email_id=email.id, summary="old summary")
     db_session.add(existing)
     db_session.commit()
     existing_id = existing.id
@@ -127,7 +129,8 @@ def test_analyze_email_reuses_existing_analysis_row(db_session, email):
     analysis, _ = analyze_email(db_session, email, orchestrator)
 
     assert analysis.id == existing_id
-    assert analysis.summary == "pre-existing summary, untouched by analysis"
+    # Analysis now owns the summary: a re-run refreshes it.
+    assert analysis.summary == "Test summary."
 
 
 def test_analyze_email_propagates_provider_error_without_partial_write(db_session, email):

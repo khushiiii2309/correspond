@@ -66,8 +66,11 @@ class AIOrchestrator:
         self._fallback_model = fallback_model
         self._fallback_unavailable = fallback_unavailable
 
-    def classify_email(self, *, sender: str, subject: str, body_text: str) -> ClassificationOutcome:
-        outcome, primary_error = self._run_primary(sender=sender, subject=subject, body_text=body_text)
+    def classify_email(
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None = None
+    ) -> ClassificationOutcome:
+        email = {"sender": sender, "subject": subject, "body_text": body_text, "received_at": received_at}
+        outcome, primary_error = self._run_primary(**email)
         if outcome is not None:
             return outcome
         assert primary_error is not None
@@ -75,7 +78,7 @@ class AIOrchestrator:
         if not self._fallback_available(primary_error):
             raise primary_error
 
-        return self._run_fallback(sender=sender, subject=subject, body_text=body_text, primary_error=primary_error)
+        return self._run_fallback(**email, primary_error=primary_error)
 
     def _fallback_available(self, primary_error: AIProviderError) -> bool:
         if self._fallback_name is None:
@@ -85,7 +88,7 @@ class AIOrchestrator:
         return is_fallback_eligible(primary_error.category)
 
     def _run_primary(
-        self, *, sender: str, subject: str, body_text: str
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None
     ) -> tuple[ClassificationOutcome | None, AIProviderError | None]:
         if self._primary is None:
             assert self._primary_unavailable is not None
@@ -100,7 +103,9 @@ class AIOrchestrator:
 
         started = time.monotonic()
         try:
-            result = self._primary.classify_email(sender=sender, subject=subject, body_text=body_text)
+            result = self._primary.classify_email(
+                sender=sender, subject=subject, body_text=body_text, received_at=received_at
+            )
         except AIProviderError as exc:
             self._log_attempt(
                 provider=self._primary_name,
@@ -124,13 +129,15 @@ class AIOrchestrator:
         return outcome, None
 
     def _run_fallback(
-        self, *, sender: str, subject: str, body_text: str, primary_error: AIProviderError
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None, primary_error: AIProviderError
     ) -> ClassificationOutcome:
         assert self._fallback is not None and self._fallback_name is not None and self._fallback_model is not None
 
         started = time.monotonic()
         try:
-            result = self._fallback.classify_email(sender=sender, subject=subject, body_text=body_text)
+            result = self._fallback.classify_email(
+                sender=sender, subject=subject, body_text=body_text, received_at=received_at
+            )
         except AIProviderError as fallback_error:
             self._log_attempt(
                 provider=self._fallback_name,

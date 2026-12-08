@@ -1,9 +1,9 @@
-import json
+from datetime import datetime
 
 import anthropic
 import pydantic
 
-from app.services.ai.prompts import CLASSIFICATION_MAX_OUTPUT_TOKENS, CLASSIFICATION_SYSTEM_PROMPT
+from app.services.ai.prompts import build_email_payload, CLASSIFICATION_MAX_OUTPUT_TOKENS, CLASSIFICATION_SYSTEM_PROMPT
 from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredError, FailureCategory
 from app.services.ai.schemas import AIClassificationResult
 
@@ -51,11 +51,15 @@ class AnthropicProvider:
         self._client = anthropic.Anthropic(api_key=api_key, timeout=timeout_seconds)
         self._model = model
 
-    def classify_email(self, *, sender: str, subject: str, body_text: str) -> AIClassificationResult:
+    def classify_email(
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None = None
+    ) -> AIClassificationResult:
         # The email fields go in as a serialized JSON blob, nothing else in
         # this message — no surrounding natural-language sentence for
         # injected text to try to blend into or "complete".
-        email_payload = json.dumps({"sender": sender, "subject": subject, "body_text": body_text})
+        email_payload = build_email_payload(
+            sender=sender, subject=subject, body_text=body_text, received_at=received_at
+        )
 
         try:
             response = self._client.messages.parse(

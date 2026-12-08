@@ -22,6 +22,8 @@ VALID_RESULT = AIClassificationResult(
     category_confidence=0.7,
     priority_confidence=0.6,
     explanation="Marketing language and a discount code.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 

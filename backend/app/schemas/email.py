@@ -1,9 +1,9 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.models.enums import EmailCategory, EmailSource, PriorityLevel
+from app.models.enums import EmailCategory, EmailSource, PriorityLevel, TaskStatus
 
 
 class AnalysisSummary(BaseModel):
@@ -20,6 +20,22 @@ class AnalysisSummary(BaseModel):
     category_overridden: bool
     priority_overridden: bool
     summary: str
+
+
+class TaskItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str | None = None
+    due_date: date | None = None
+    priority: PriorityLevel
+    status: TaskStatus
+    is_user_confirmed: bool
+
+
+class TaskUpdate(BaseModel):
+    status: TaskStatus
 
 
 class ClassificationUpdate(BaseModel):
@@ -54,6 +70,12 @@ class EmailDetail(BaseModel):
     is_read: bool
     source: EmailSource
     analysis: AnalysisSummary | None = None
+    tasks: list[TaskItem] = []
+
+    @field_validator("tasks", mode="before")
+    @classmethod
+    def _hide_dismissed(cls, value):
+        return [t for t in value if getattr(t, "status", None) is not TaskStatus.DISMISSED]
 
 
 class EmailAnalyzeResult(EmailDetail):

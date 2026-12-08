@@ -17,6 +17,8 @@ PRIMARY_RESULT = AIClassificationResult(
     category_confidence=0.9,
     priority_confidence=0.8,
     explanation="Primary provider's classification.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 FALLBACK_RESULT = AIClassificationResult(
@@ -25,6 +27,8 @@ FALLBACK_RESULT = AIClassificationResult(
     category_confidence=0.6,
     priority_confidence=0.5,
     explanation="Fallback provider's classification.",
+    summary="Test summary.",
+    action_items=[],
 )
 
 EMAIL_KWARGS = {"sender": "a@b.com", "subject": "x", "body_text": "body text that must never be logged"}
@@ -36,7 +40,7 @@ class FakeProvider:
         self._raise = raise_
         self.calls = 0
 
-    def classify_email(self, *, sender, subject, body_text):
+    def classify_email(self, *, sender, subject, body_text, received_at=None):
         self.calls += 1
         if self._raise is not None:
             raise self._raise

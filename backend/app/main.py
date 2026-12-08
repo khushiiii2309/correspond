@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import emails, health
+from app.api.routes import emails, health, tasks
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredError
@@ -42,6 +42,7 @@ app.add_middleware(
 
 app.include_router(health.router, prefix="/api")
 app.include_router(emails.router, prefix="/api")
+app.include_router(tasks.router, prefix="/api")
 
 
 @app.exception_handler(AIProviderNotConfiguredError)

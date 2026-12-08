@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum
 from typing import Protocol
 
@@ -136,6 +137,8 @@ class AIProvider(Protocol):
     a fake one in tests -- never touches business logic or orchestration.
     """
 
-    def classify_email(self, *, sender: str, subject: str, body_text: str) -> AIClassificationResult:
+    def classify_email(
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None = None
+    ) -> AIClassificationResult:
         """Classify one email. Raises AIProviderError on any failure."""
         ...

@@ -1,4 +1,4 @@
-import json
+from datetime import datetime
 
 import httpx
 import httpx2
@@ -6,7 +6,7 @@ import pydantic
 from google import genai
 from google.genai import errors, types
 
-from app.services.ai.prompts import CLASSIFICATION_MAX_OUTPUT_TOKENS, CLASSIFICATION_SYSTEM_PROMPT
+from app.services.ai.prompts import build_email_payload, CLASSIFICATION_MAX_OUTPUT_TOKENS, CLASSIFICATION_SYSTEM_PROMPT
 from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredError, FailureCategory
 from app.services.ai.schemas import AIClassificationResult
 
@@ -72,12 +72,16 @@ class GeminiProvider:
         )
         self._model = model
 
-    def classify_email(self, *, sender: str, subject: str, body_text: str) -> AIClassificationResult:
+    def classify_email(
+        self, *, sender: str, subject: str, body_text: str, received_at: datetime | None = None
+    ) -> AIClassificationResult:
         # Same isolation as the other providers: the email is serialized as
         # a standalone JSON blob passed as the user turn; the system prompt
         # (with its prompt-injection defenses) is passed separately via
         # system_instruction, never concatenated with the email content.
-        email_payload = json.dumps({"sender": sender, "subject": subject, "body_text": body_text})
+        email_payload = build_email_payload(
+            sender=sender, subject=subject, body_text=body_text, received_at=received_at
+        )
 
         config = types.GenerateContentConfig(
             system_instruction=CLASSIFICATION_SYSTEM_PROMPT,
