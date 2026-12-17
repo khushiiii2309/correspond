@@ -9,16 +9,38 @@ class EmailSource(str, enum.Enum):
 
 
 class EmailCategory(str, enum.Enum):
-    IMPORTANT = "important"
+    """Where an email belongs in the inbox.
+
+    PRIMARY, REQUIRES_ACTION, UPDATES and REVIEW_LATER are workflow buckets
+    that analysis (or the user) can store. SECURITY_QUARANTINE is never
+    stored: it is derived whenever SecurityRisk is above NONE, so a threat
+    can't be outvoted by a workflow label and "Looks safe" simply restores
+    the underlying category. Urgency lives in PriorityLevel, threat level in
+    SecurityRisk; see the security_risk migration for how old rows were remapped.
+    """
+
+    PRIMARY = "primary"
     REQUIRES_ACTION = "requires_action"
-    INFORMATIONAL = "informational"
-    PROMOTIONAL = "promotional"
-    POTENTIALLY_SUSPICIOUS = "potentially_suspicious"
+    UPDATES = "updates"
+    REVIEW_LATER = "review_later"
+    SECURITY_QUARANTINE = "security_quarantine"
 
 
 class PriorityLevel(str, enum.Enum):
     LOW = "low"
     MEDIUM = "medium"
+    HIGH = "high"
+
+
+class SecurityRisk(str, enum.Enum):
+    """Threat level, independent of category and priority.
+
+    LOW means suspicious, HIGH means likely phishing. Anything above NONE
+    quarantines the email: no tasks, no live links.
+    """
+
+    NONE = "none"
+    LOW = "low"
     HIGH = "high"
 
 
@@ -52,3 +74,4 @@ class ActorType(str, enum.Enum):
 # so Alembic/metadata only ever see a single "CREATE TYPE" for each Postgres enum.
 priority_level_enum = SAEnum(PriorityLevel, name="priority_level")
 email_category_enum = SAEnum(EmailCategory, name="email_category")
+security_risk_enum = SAEnum(SecurityRisk, name="security_risk")

@@ -17,13 +17,16 @@ from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredErr
 from app.services.ai.schemas import AIClassificationResult
 
 VALID_RESULT = AIClassificationResult(
-    category=EmailCategory.PROMOTIONAL,
+    category=EmailCategory.REVIEW_LATER,
     priority=PriorityLevel.LOW,
     category_confidence=0.7,
     priority_confidence=0.6,
     explanation="Marketing language and a discount code.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 
@@ -117,7 +120,7 @@ def test_no_parsed_output_raises_response_validation_category():
 def test_malformed_output_raises_provider_error():
     """The SDK handed back something that doesn't satisfy AIClassificationResult's
     own validators (e.g. confidence outside 0-1) -- model_validate must catch it."""
-    models = _FakeModels(result={"category": "important", "priority": "high", "category_confidence": 5.0})
+    models = _FakeModels(result={"category": "primary", "priority": "high", "category_confidence": 5.0})
     provider = _make_provider(models)
 
     with pytest.raises(AIProviderError) as exc_info:

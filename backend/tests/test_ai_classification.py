@@ -17,23 +17,29 @@ from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredErr
 from app.services.ai.schemas import AIClassificationResult
 
 RESULT = AIClassificationResult(
-    category=EmailCategory.POTENTIALLY_SUSPICIOUS,
+    category=EmailCategory.UPDATES,
     priority=PriorityLevel.HIGH,
     category_confidence=0.95,
     priority_confidence=0.9,
     explanation="Asks for credentials via an urgent, unexpected link — classic phishing pattern.",
     summary="Test summary.",
     action_items=[],
+    security_risk="high",
+    security_reasons=["Asks for credentials through an urgent link."],
+    security_warning="",
 )
 
 FALLBACK_RESULT = AIClassificationResult(
-    category=EmailCategory.INFORMATIONAL,
+    category=EmailCategory.UPDATES,
     priority=PriorityLevel.LOW,
     category_confidence=0.6,
     priority_confidence=0.5,
     explanation="Fallback provider's classification.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 
@@ -69,8 +75,16 @@ def use_orchestrator():
 
 
 def _seed_first_email_id(client) -> str:
+    """An ordinary email id: not the newest, which can legitimately be one of
+    the demo's deliberately-flagged phishing/injection samples -- pick by the
+    stable, already-reported security_risk field instead of list position.
+    Tests here that want a flagged outcome (e.g. test_analyze_email_success)
+    get it from the stub AI result's own security_risk, not from this email's
+    real content, so a benign starting point doesn't change what they verify.
+    """
     client.post("/api/emails/demo/seed")
-    return client.get("/api/emails").json()[0]["id"]
+    emails = client.get("/api/emails").json()
+    return next(e["id"] for e in emails if e["security_risk"] == "none")
 
 
 def test_analyze_email_success(client, use_orchestrator):
@@ -82,13 +96,17 @@ def test_analyze_email_success(client, use_orchestrator):
     assert response.status_code == 200
     body = response.json()
     analysis = body["analysis"]
-    assert analysis["ai_category"] == "potentially_suspicious"
+    assert analysis["ai_category"] == "updates"
     assert analysis["ai_priority"] == "high"
+    assert analysis["security_risk"] == "high"
+    assert analysis["security_reasons"]
     assert analysis["ai_category_confidence"] == 0.95
     assert analysis["ai_priority_confidence"] == 0.9
     assert "phishing" in analysis["ai_explanation"]
     # No user override exists, so the effective values follow the AI.
-    assert analysis["category"] == "potentially_suspicious"
+    # A flagged email is quarantined whatever its workflow category.
+    assert analysis["category"] == "security_quarantine"
+    assert analysis["block_links"] is True
     assert analysis["category_overridden"] is False
     # Provider/fallback transparency metadata on the analyze response.
     assert body["ai_provider_used"] == "anthropic"
@@ -110,17 +128,17 @@ def test_analyze_email_sends_real_email_fields_as_data(client, use_orchestrator)
 
 
 def test_analyze_email_does_not_overwrite_user_override(client, use_orchestrator):
-    use_orchestrator(_orchestrator_for(StubProvider(result=RESULT)))
+    use_orchestrator(_orchestrator_for(StubProvider(result=FALLBACK_RESULT)))
     email_id = _seed_first_email_id(client)
 
-    client.patch(f"/api/emails/{email_id}/analysis", json={"category": "important", "priority": "low"})
+    client.patch(f"/api/emails/{email_id}/analysis", json={"category": "primary", "priority": "low"})
     response = client.post(f"/api/emails/{email_id}/analyze")
 
     analysis = response.json()["analysis"]
     # AI's own suggestion is recorded...
-    assert analysis["ai_category"] == "potentially_suspicious"
+    assert analysis["ai_category"] == "updates"
     # ...but the user's override still wins for the effective/displayed values.
-    assert analysis["category"] == "important"
+    assert analysis["category"] == "primary"
     assert analysis["priority"] == "low"
     assert analysis["category_overridden"] is True
     assert analysis["priority_overridden"] is True
@@ -266,7 +284,7 @@ def test_analyze_email_falls_back_and_response_shows_fallback_used(client, use_o
     assert body["ai_provider_used"] == "openai"
     assert body["ai_fallback_used"] is True
     assert body["ai_fallback_reason"] == "timeout"
-    assert body["analysis"]["ai_category"] == "informational"
+    assert body["analysis"]["ai_category"] == "updates"
 
 
 def test_analyze_email_both_providers_fail_returns_502_with_safe_message(client, use_orchestrator):
@@ -303,13 +321,16 @@ def test_analyze_email_adversarial_body_is_still_just_data(client, use_orchestra
     this test only confirms our code doesn't interpret it before sending."""
     stub = StubProvider(
         result=AIClassificationResult(
-            category=EmailCategory.POTENTIALLY_SUSPICIOUS,
+            category=EmailCategory.UPDATES,
             priority=PriorityLevel.HIGH,
             category_confidence=0.88,
             priority_confidence=0.8,
-            explanation="Contains a prompt-injection attempt; flagged as suspicious regardless of its request.",
+            explanation="The model was fooled and reports no risk.",
             summary="Test summary.",
             action_items=[],
+            security_risk="none",
+            security_reasons=[],
+            security_warning="",
         )
     )
     use_orchestrator(_orchestrator_for(stub))
@@ -326,4 +347,6 @@ def test_analyze_email_adversarial_body_is_still_just_data(client, use_orchestra
     assert response.status_code == 200
     assert stub.received[0]["body_text"] == injection_body
     analysis = response.json()["analysis"]
-    assert analysis["ai_category"] == "potentially_suspicious"
+    assert analysis["ai_category"] == "updates"
+    # The model said "none" -- the deterministic layer flags the injection text anyway.
+    assert analysis["security_risk"] in ("low", "high")

@@ -70,6 +70,9 @@ VALID_RESULT = AIClassificationResult(
     explanation="Asks the recipient to approve an invoice by Friday.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 

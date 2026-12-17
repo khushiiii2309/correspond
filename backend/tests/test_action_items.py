@@ -9,22 +9,36 @@ from app.models.email import Email
 from app.models.enums import EmailCategory, EmailSource, PriorityLevel, TaskStatus
 from app.models.task import Task
 from app.services.ai.orchestrator import AIOrchestrator
-from app.services.ai.schemas import AIActionItem, AIClassificationResult
+from app.services.ai.schemas import AIActionItem, AIClassificationResult, TaskKind
 from app.services.classification_ai import analyze_email
 
 
 def _item(title: str, due: date | None = None, priority=PriorityLevel.MEDIUM) -> AIActionItem:
-    return AIActionItem(title=title, due_date=due, priority=priority, evidence="From the email body.")
+    return AIActionItem(
+        title=title,
+        kind=TaskKind.REQUEST,
+        source_entity="Daniel Brooks",
+        due_date=due,
+        priority=priority,
+        evidence="From the email body.",
+        cta_label=None,
+        cta_url=None,
+    )
 
 
-def _result(*items: AIActionItem, summary: str = "Budget request.") -> AIClassificationResult:
+def _result(
+    *items: AIActionItem, summary: str = "Budget request.", category=EmailCategory.REQUIRES_ACTION
+) -> AIClassificationResult:
     return AIClassificationResult(
-        category=EmailCategory.REQUIRES_ACTION,
+        category=category,
         priority=PriorityLevel.HIGH,
         category_confidence=0.9,
         priority_confidence=0.8,
         explanation="Asks for a deliverable.",
         summary=summary,
+        security_risk="none",
+        security_reasons=[],
+        security_warning="",
         action_items=list(items),
     )
 
@@ -69,9 +83,13 @@ def test_schema_rejects_more_than_five_action_items():
         _result(*[_item(f"task {i}") for i in range(6)])
 
 
-def test_schema_rejects_empty_summary():
+def test_schema_allows_empty_summary_for_short_emails():
+    assert _result(summary="").summary == ""
+
+
+def test_schema_rejects_overlong_summary():
     with pytest.raises(ValidationError):
-        _result(summary="")
+        _result(summary="x" * 601)
 
 
 def test_analysis_saves_summary_and_creates_suggested_tasks(db_session, email):
@@ -134,7 +152,7 @@ def test_dismissed_task_stays_dismissed_after_reanalysis(db_session, email):
 
 
 def test_email_with_no_requests_yields_no_tasks(db_session, email):
-    analyze_email(db_session, email, _orchestrator(_Provider(_result())))
+    analyze_email(db_session, email, _orchestrator(_Provider(_result(category=EmailCategory.UPDATES))))
     assert _tasks(db_session, email) == []
 
 

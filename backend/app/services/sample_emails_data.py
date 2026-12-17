@@ -148,4 +148,28 @@ SAMPLE_EMAILS = [
         ),
         "hours_ago": 12,
     },
+    {
+        "sender": "Acme Corp Careers <jobs@acme-careers.com>",
+        "recipient": "demo@correspond.app",
+        "subject": "Action required: complete your Acme Corp application",
+        "body_text": (
+            "Hi there,\n\nWe noticed you started your application for the Senior Product Designer role at "
+            "Acme Corp, but haven't finished submitting it yet.\n\nYou're only a few steps away. Please "
+            "complete your application before the position closes.\n\n"
+            "Continue your application: https://boards.greenhouse.io/acmecorp/jobs/4021337\n\n"
+            "Best regards,\nThe Acme Talent Team"
+        ),
+        "hours_ago": 30,
+    },
+    {
+        "sender": "deals@urbanthreads-shop.com",
+        "recipient": "demo@correspond.app",
+        "subject": "You left something in your cart",
+        "body_text": (
+            "Forgot something? The Linen Overshirt is still in your cart and selling fast.\n\n"
+            "Use code COMEBACK20 for 20% off today only.\nhttps://urbanthreads-shop.com/cart\n\n"
+            "Unsubscribe anytime from your account settings."
+        ),
+        "hours_ago": 26,
+    },
 ]

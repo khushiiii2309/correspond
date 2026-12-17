@@ -8,7 +8,14 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import functions as sql_functions
 
 from app.core.database import Base
-from app.models.enums import EmailCategory, PriorityLevel, email_category_enum, priority_level_enum
+from app.models.enums import (
+    EmailCategory,
+    PriorityLevel,
+    SecurityRisk,
+    email_category_enum,
+    priority_level_enum,
+    security_risk_enum,
+)
 
 
 class EmailAnalysis(Base):
@@ -39,6 +46,16 @@ class EmailAnalysis(Base):
     extracted_dates: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     action_items: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     suggested_next_steps: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    # Threat assessment: max(model's judgement, deterministic checks). Kept apart
+    # from category/priority so a detected threat can never be "outvoted" by a
+    # workflow label. security_flags holds the human-readable reasons.
+    ai_security_risk: Mapped[SecurityRisk] = mapped_column(
+        security_risk_enum, nullable=False, default=SecurityRisk.NONE, server_default=SecurityRisk.NONE.name
+    )
+    # Set only by the user, to say "this is a false positive".
+    security_cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Plain-language, user-facing warning (never mentions AI). Null when risk is NONE.
+    security_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
     security_flags: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     model_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     analysis_version: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -65,3 +82,30 @@ class EmailAnalysis(Base):
     @classmethod
     def _priority_expression(cls):
         return sql_functions.coalesce(cls.user_priority, cls.ai_priority)
+
+    @property
+    def security_risk(self) -> SecurityRisk:
+        """Effective risk: NONE if the user cleared it, else what analysis found."""
+        if self.security_cleared:
+            return SecurityRisk.NONE
+        return self.ai_security_risk or SecurityRisk.NONE
+
+    @property
+    def effective_category(self) -> EmailCategory | None:
+        """What the UI shows: quarantine overrides any workflow category."""
+        if self.security_risk is not SecurityRisk.NONE:
+            return EmailCategory.SECURITY_QUARANTINE
+        return self.category
+
+    @property
+    def is_suspicious(self) -> bool:
+        return self.security_risk is not SecurityRisk.NONE
+
+    @property
+    def block_links(self) -> bool:
+        """Links are inert whenever the email is flagged. Always true if suspicious."""
+        return self.is_suspicious
+
+    @property
+    def security_reasons(self) -> list[str]:
+        return list(self.security_flags or [])

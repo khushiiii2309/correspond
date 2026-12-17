@@ -36,13 +36,16 @@ def _orchestrator(provider: FakeAIProvider, *, model_name: str = "claude-haiku-5
 
 
 RESULT = AIClassificationResult(
-    category=EmailCategory.PROMOTIONAL,
+    category=EmailCategory.REVIEW_LATER,
     priority=PriorityLevel.LOW,
     category_confidence=0.75,
     priority_confidence=0.6,
     explanation="Marketing language and a discount code suggest a promotional email.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 
@@ -69,7 +72,7 @@ def test_analyze_email_creates_analysis_with_ai_fields(db_session, email):
 
     analysis, outcome = analyze_email(db_session, email, orchestrator)
 
-    assert analysis.ai_category == EmailCategory.PROMOTIONAL
+    assert analysis.ai_category == EmailCategory.REVIEW_LATER
     assert analysis.ai_priority == PriorityLevel.LOW
     assert analysis.ai_category_confidence == 0.75
     assert analysis.ai_priority_confidence == 0.6
@@ -77,7 +80,7 @@ def test_analyze_email_creates_analysis_with_ai_fields(db_session, email):
     assert analysis.model_name == "claude-haiku-5-5"
     assert analysis.analysis_version == ANALYSIS_VERSION
     # No user override exists yet, so the effective values follow the AI.
-    assert analysis.category == EmailCategory.PROMOTIONAL
+    assert analysis.category == EmailCategory.REVIEW_LATER
     assert analysis.priority == PriorityLevel.LOW
     # Outcome metadata reflects which provider actually served the request.
     assert outcome.provider_used == "anthropic"
@@ -96,7 +99,7 @@ def test_analyze_email_never_overwrites_user_override(db_session, email):
     # The user has already made an explicit choice before the AI ever runs.
     existing = EmailAnalysis(
         email_id=email.id,
-        user_category=EmailCategory.IMPORTANT,
+        user_category=EmailCategory.PRIMARY,
         user_priority=PriorityLevel.HIGH,
         category_overridden=True,
         priority_overridden=True,
@@ -108,14 +111,14 @@ def test_analyze_email_never_overwrites_user_override(db_session, email):
     analysis, _ = analyze_email(db_session, email, orchestrator)
 
     # AI suggestion is recorded...
-    assert analysis.ai_category == EmailCategory.PROMOTIONAL
+    assert analysis.ai_category == EmailCategory.REVIEW_LATER
     assert analysis.ai_priority == PriorityLevel.LOW
     # ...but the user's explicit choice is untouched, and still wins.
-    assert analysis.user_category == EmailCategory.IMPORTANT
+    assert analysis.user_category == EmailCategory.PRIMARY
     assert analysis.user_priority == PriorityLevel.HIGH
     assert analysis.category_overridden is True
     assert analysis.priority_overridden is True
-    assert analysis.category == EmailCategory.IMPORTANT
+    assert analysis.category == EmailCategory.PRIMARY
     assert analysis.priority == PriorityLevel.HIGH
 
 

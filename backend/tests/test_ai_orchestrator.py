@@ -12,23 +12,29 @@ from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredErr
 from app.services.ai.schemas import AIClassificationResult
 
 PRIMARY_RESULT = AIClassificationResult(
-    category=EmailCategory.IMPORTANT,
+    category=EmailCategory.PRIMARY,
     priority=PriorityLevel.HIGH,
     category_confidence=0.9,
     priority_confidence=0.8,
     explanation="Primary provider's classification.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 FALLBACK_RESULT = AIClassificationResult(
-    category=EmailCategory.INFORMATIONAL,
+    category=EmailCategory.UPDATES,
     priority=PriorityLevel.LOW,
     category_confidence=0.6,
     priority_confidence=0.5,
     explanation="Fallback provider's classification.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 EMAIL_KWARGS = {"sender": "a@b.com", "subject": "x", "body_text": "body text that must never be logged"}

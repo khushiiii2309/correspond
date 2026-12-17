@@ -16,13 +16,16 @@ from app.services.ai.provider import AIProviderError, AIProviderNotConfiguredErr
 from app.services.ai.schemas import AIClassificationResult
 
 VALID_RESULT = AIClassificationResult(
-    category=EmailCategory.PROMOTIONAL,
+    category=EmailCategory.REVIEW_LATER,
     priority=PriorityLevel.LOW,
     category_confidence=0.7,
     priority_confidence=0.6,
     explanation="Marketing language and a discount code.",
     summary="Test summary.",
     action_items=[],
+    security_risk="none",
+    security_reasons=[],
+    security_warning="",
 )
 
 

@@ -27,9 +27,25 @@ class Task(Base):
         Enum(TaskStatus, name="task_status"), nullable=False, default=TaskStatus.SUGGESTED
     )
     is_user_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # True until the user opens the task; drives the sidebar badge and the
+    # chat-style blue highlight. Tasks that existed before this column are seen.
+    is_unread: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="false")
+    source_entity: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # A link taken from the email body (validated in services/task_filter.py), never invented.
+    cta_label: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    cta_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def state(self) -> str:
+        """pending | completed | dismissed -- the three states the UI cares about."""
+        if self.status is TaskStatus.COMPLETED:
+            return "completed"
+        if self.status is TaskStatus.DISMISSED:
+            return "dismissed"
+        return "pending"
 
     user: Mapped["User"] = relationship(back_populates="tasks")
     source_email: Mapped["Email"] = relationship(back_populates="tasks")

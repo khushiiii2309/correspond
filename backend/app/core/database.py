@@ -19,5 +19,12 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        # A route that raises partway through a write (e.g. analyze_email
+        # failing after some objects were added but before commit) must not
+        # leave those changes to be flushed by a later, unrelated query on
+        # the same connection.
+        db.rollback()
+        raise
     finally:
         db.close()
